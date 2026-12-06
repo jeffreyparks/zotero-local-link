@@ -1,0 +1,18 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Obsidian plugin build
+node_modules/
+main.js
+*.map
+
+# macOS
+.DS_Store

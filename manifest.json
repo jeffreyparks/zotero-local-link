@@ -1,0 +1,9 @@
+{
+	"id": "zotero-local-link",
+	"name": "Zotero Local Link",
+	"version": "0.1.0",
+	"minAppVersion": "1.5.0",
+	"description": "Search your local Zotero library and insert links to items.",
+	"author": "jeffreyparks",
+	"isDesktopOnly": true
+}
