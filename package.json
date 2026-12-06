@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-zotero-local-link",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Obsidian plugin: search the local Zotero API and insert links to items.",
 	"main": "main.js",
 	"private": true,
