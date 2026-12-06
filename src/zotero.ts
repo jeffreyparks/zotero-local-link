@@ -42,7 +42,12 @@ export class ZoteroClient {
 	private async get(path: string, params?: Record<string, string>): Promise<unknown> {
 		const res = await requestUrl({
 			url: this.url(path, params),
-			headers: { "Zotero-API-Version": "3" },
+			headers: {
+				"Zotero-API-Version": "3",
+				// Zotero drops browser-like requests (Electron User-Agent / Origin) with an
+				// empty response unless this header is present (CSRF protection).
+				"Zotero-Allowed-Request": "1",
+			},
 			throw: false,
 		});
 		if (res.status !== 200) {
