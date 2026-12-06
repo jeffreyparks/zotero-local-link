@@ -23,6 +23,7 @@ Settings: API URL (with a **Test** button) and a link template using `{{creator}
 ```sh
 npm install
 npm run build        # or: npm run dev  (watch mode)
+npm test             # unit tests + live tests (live ones skip if Zotero is not running)
 ```
 Copy or symlink `main.js`, `manifest.json` and `styles.css` into
 `<vault>/.obsidian/plugins/zotero-local-link/`, then turn on the plugin under Settings → Community plugins.

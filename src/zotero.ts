@@ -57,7 +57,11 @@ export class ZoteroClient {
 			}
 			throw new Error(`Zotero returned HTTP ${res.status}.${hint}`);
 		}
-		return res.json;
+		try {
+			return res.json;
+		} catch {
+			throw new Error("Unexpected response from Zotero (not valid JSON).");
+		}
 	}
 
 	/** Search top-level items in the local user library by title, creator and year. */
@@ -68,6 +72,7 @@ export class ZoteroClient {
 			limit: String(limit),
 			format: "json",
 		})) as RawItem[];
+		if (!Array.isArray(raw)) throw new Error("Unexpected response from Zotero (expected a list of items).");
 		return raw
 			.filter((r) => !SKIP_TYPES.includes(String(r.data.itemType)))
 			.map(toItem);
@@ -79,20 +84,21 @@ export class ZoteroClient {
 	}
 }
 
+/** String field value with whitespace (incl. newlines) collapsed; "" for non-strings. */
 function str(v: unknown): string {
-	return typeof v === "string" ? v : "";
+	return typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
 }
 
 function toItem(r: RawItem): ZoteroItem {
 	const d = r.data;
-	const parsed = r.meta?.parsedDate ?? "";
+	const parsed = str(r.meta?.parsedDate);
 	return {
 		key: r.key,
 		libraryType: r.library.type,
 		libraryId: r.library.id,
 		itemType: str(d.itemType),
 		title: str(d.title) || str(d.caseName) || str(d.subject) || "(untitled)",
-		creatorSummary: r.meta?.creatorSummary ?? "",
+		creatorSummary: str(r.meta?.creatorSummary),
 		year: parsed.slice(0, 4),
 		date: str(d.date),
 		publication: str(d.publicationTitle) || str(d.bookTitle) || str(d.proceedingsTitle) || str(d.publisher),

@@ -1,5 +1,6 @@
 import { App, Editor, Notice, Plugin, PluginSettingTab, Setting, SuggestModal } from "obsidian";
-import { ZoteroClient, ZoteroItem, selectUri } from "./zotero";
+import { ZoteroClient, ZoteroItem } from "./zotero";
+import { formatLink } from "./format";
 
 interface Settings {
 	apiBaseUrl: string;
@@ -22,7 +23,7 @@ export default class ZoteroLinkPlugin extends Plugin {
 			name: "Search and insert link to Zotero item",
 			editorCallback: (editor: Editor) => {
 				new ZoteroSearchModal(this.app, this.client(), (item) => {
-					editor.replaceSelection(this.formatLink(item, editor.getSelection()));
+					editor.replaceSelection(formatLink(this.settings.linkTemplate, item, editor.getSelection()));
 				}).open();
 			},
 		});
@@ -34,28 +35,6 @@ export default class ZoteroLinkPlugin extends Plugin {
 		return new ZoteroClient(this.settings.apiBaseUrl);
 	}
 
-	/** Fill the link template. If text is selected, it becomes the link text. */
-	formatLink(item: ZoteroItem, selection: string): string {
-		const uri = selectUri(item);
-		if (selection.trim()) return `[${escapeLinkText(selection)}](${uri})`;
-		const values: Record<string, string> = {
-			title: escapeLinkText(item.title),
-			creator: escapeLinkText(item.creatorSummary),
-			year: item.year,
-			key: item.key,
-			uri,
-			doi: item.doi,
-			url: item.url,
-		};
-		return this.settings.linkTemplate
-			.replace(/\{\{(\w+)\}\}/g, (m, name: string) => values[name] ?? m)
-			// Clean up empty pieces such as "()" or doubled spaces when a field is missing.
-			.replace(/\(\s*\)/g, "")
-			.replace(/ {2,}/g, " ")
-			.replace(/\[\s+/g, "[")
-			.replace(/\s+\]/g, "]");
-	}
-
 	async loadSettings() {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
 	}
@@ -63,10 +42,6 @@ export default class ZoteroLinkPlugin extends Plugin {
 	async saveSettings() {
 		await this.saveData(this.settings);
 	}
-}
-
-function escapeLinkText(s: string): string {
-	return s.replace(/([\[\]])/g, "\\$1");
 }
 
 class ZoteroSearchModal extends SuggestModal<ZoteroItem> {
