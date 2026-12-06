@@ -1,4 +1,4 @@
-import { App, Editor, Notice, Plugin, PluginSettingTab, Setting, SuggestModal } from "obsidian";
+import { App, Editor, Notice, Plugin, PluginSettingTab, Setting, SettingDefinitionItem, SuggestModal } from "obsidian";
 import { ZoteroClient, ZoteroItem } from "./zotero";
 import { formatLink } from "./format";
 
@@ -12,6 +12,11 @@ const DEFAULT_SETTINGS: Settings = {
 	linkTemplate: "[{{creator}} ({{year}}) {{title}}]({{uri}})",
 };
 
+const API_URL_DESC =
+	'Requires Zotero to be running, with Settings → Advanced → "Allow other applications on this computer to communicate with Zotero" turned on.';
+const TEMPLATE_DESC =
+	"Placeholders: {{creator}}, {{year}}, {{title}}, {{key}}, {{uri}}, {{doi}}, {{url}}. {{uri}} is a zotero://select link that opens the item in Zotero. If you have text selected, it becomes the link text and this template is not used.";
+
 export default class ZoteroLinkPlugin extends Plugin {
 	settings!: Settings;
 
@@ -23,7 +28,8 @@ export default class ZoteroLinkPlugin extends Plugin {
 			name: "Search and insert link to Zotero item",
 			editorCallback: (editor: Editor) => {
 				new ZoteroSearchModal(this.app, this.client(), (item) => {
-					editor.replaceSelection(formatLink(this.settings.linkTemplate, item, editor.getSelection()));
+					const template = this.settings.linkTemplate || DEFAULT_SETTINGS.linkTemplate;
+					editor.replaceSelection(formatLink(template, item, editor.getSelection()));
 				}).open();
 			},
 		});
@@ -32,11 +38,21 @@ export default class ZoteroLinkPlugin extends Plugin {
 	}
 
 	client(): ZoteroClient {
-		return new ZoteroClient(this.settings.apiBaseUrl);
+		return new ZoteroClient(this.settings.apiBaseUrl.trim() || DEFAULT_SETTINGS.apiBaseUrl);
+	}
+
+	async testConnection(): Promise<void> {
+		try {
+			await this.client().ping();
+			new Notice("Connected to Zotero.");
+		} catch (e) {
+			new Notice(`Zotero: ${e instanceof Error ? e.message : String(e)}`);
+		}
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const data = (await this.loadData()) as Partial<Settings> | null;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
 	}
 
 	async saveSettings() {
@@ -64,21 +80,25 @@ class ZoteroSearchModal extends SuggestModal<ZoteroItem> {
 			return Promise.resolve([]);
 		}
 		return new Promise((resolve) => {
-			this.timer = window.setTimeout(async () => {
-				try {
-					const items = await this.client.search(q, this.limit);
-					this.lastError = "";
-					this.emptyStateText = "No matching Zotero items.";
-					resolve(items);
-				} catch (e) {
-					const msg = e instanceof Error ? e.message : String(e);
-					this.emptyStateText = `Could not reach Zotero: ${msg}`;
-					if (msg !== this.lastError) new Notice(`Zotero: ${msg}`);
-					this.lastError = msg;
-					resolve([]);
-				}
+			this.timer = window.setTimeout(() => {
+				void this.search(q).then(resolve);
 			}, 250);
 		});
+	}
+
+	private async search(q: string): Promise<ZoteroItem[]> {
+		try {
+			const items = await this.client.search(q, this.limit);
+			this.lastError = "";
+			this.emptyStateText = "No matching Zotero items.";
+			return items;
+		} catch (e) {
+			const msg = e instanceof Error ? e.message : String(e);
+			this.emptyStateText = `Could not reach Zotero: ${msg}`;
+			if (msg !== this.lastError) new Notice(`Zotero: ${msg}`);
+			this.lastError = msg;
+			return [];
+		}
 	}
 
 	renderSuggestion(item: ZoteroItem, el: HTMLElement) {
@@ -97,42 +117,65 @@ class ZoteroSettingTab extends PluginSettingTab {
 		super(app, plugin);
 	}
 
+	/** Obsidian 1.13+: declarative settings (also indexed by settings search). */
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				name: "Zotero local API URL",
+				desc: API_URL_DESC,
+				control: {
+					type: "text",
+					key: "apiBaseUrl",
+					placeholder: DEFAULT_SETTINGS.apiBaseUrl,
+					defaultValue: DEFAULT_SETTINGS.apiBaseUrl,
+				},
+			},
+			{
+				name: "Test connection",
+				desc: "Check that Zotero is reachable at the URL above.",
+				action: () => void this.plugin.testConnection(),
+			},
+			{
+				name: "Link template",
+				desc: TEMPLATE_DESC,
+				control: {
+					type: "text",
+					key: "linkTemplate",
+					placeholder: DEFAULT_SETTINGS.linkTemplate,
+					defaultValue: DEFAULT_SETTINGS.linkTemplate,
+				},
+			},
+		];
+	}
+
+	/** Fallback for Obsidian versions before 1.13 (ignored on 1.13+). */
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
 
 		new Setting(containerEl)
 			.setName("Zotero local API URL")
-			.setDesc("Requires Zotero to be running, with Settings → Advanced → \"Allow other applications on this computer to communicate with Zotero\" turned on.")
+			.setDesc(API_URL_DESC)
 			.addText((t) =>
 				t
 					.setPlaceholder(DEFAULT_SETTINGS.apiBaseUrl)
 					.setValue(this.plugin.settings.apiBaseUrl)
 					.onChange(async (v) => {
-						this.plugin.settings.apiBaseUrl = v.trim() || DEFAULT_SETTINGS.apiBaseUrl;
+						this.plugin.settings.apiBaseUrl = v.trim();
 						await this.plugin.saveSettings();
 					}),
 			)
-			.addButton((b) =>
-				b.setButtonText("Test").onClick(async () => {
-					try {
-						await this.plugin.client().ping();
-						new Notice("Connected to Zotero.");
-					} catch (e) {
-						new Notice(`Zotero: ${e instanceof Error ? e.message : String(e)}`);
-					}
-				}),
-			);
+			.addButton((b) => b.setButtonText("Test").onClick(() => void this.plugin.testConnection()));
 
 		new Setting(containerEl)
 			.setName("Link template")
-			.setDesc("Placeholders: {{creator}}, {{year}}, {{title}}, {{key}}, {{uri}}, {{doi}}, {{url}}. {{uri}} is a zotero://select link that opens the item in Zotero. If you have text selected, it becomes the link text and this template is not used.")
+			.setDesc(TEMPLATE_DESC)
 			.addText((t) =>
 				t
 					.setPlaceholder(DEFAULT_SETTINGS.linkTemplate)
 					.setValue(this.plugin.settings.linkTemplate)
 					.onChange(async (v) => {
-						this.plugin.settings.linkTemplate = v || DEFAULT_SETTINGS.linkTemplate;
+						this.plugin.settings.linkTemplate = v;
 						await this.plugin.saveSettings();
 					}),
 			);

@@ -2,7 +2,7 @@ import { ZoteroItem, selectUri } from "./zotero";
 
 /** Make text safe inside [link text]: single line, brackets escaped. */
 export function escapeLinkText(s: string): string {
-	return s.replace(/\s+/g, " ").trim().replace(/([\[\]])/g, "\\$1");
+	return s.replace(/\s+/g, " ").trim().replace(/([[\]])/g, "\\$1");
 }
 
 /** Fill the link template. If text is selected, it becomes the link text. */
