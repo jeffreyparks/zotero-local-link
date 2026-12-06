@@ -2,7 +2,7 @@
 
 Search your Zotero library from inside Obsidian and drop a link to the item right into your note. Clicking the link opens the item in Zotero.
 
-That's it for now. One command, one job. I wanted a quick way to reference papers while I'm writing without leaving the note, opening Zotero, copying a citation, and coming back. (There are bigger Zotero plugins out there that do a lot more, like importing annotations, generating literature notes, and citekeys. This isn't trying to be one of those.)
+I wanted a quick way to reference papers while I'm writing without leaving the note, opening Zotero, copying a citation, and coming back. (There are bigger Zotero plugins out there that do a lot more, like importing annotations, generating literature notes, and citekeys. Maybe later.)
 
 ## How It Works
 
